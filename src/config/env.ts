@@ -10,10 +10,23 @@ function normalizePrefix(value: string): string {
   return value.replace(/^\/+|\/+$/g, "");
 }
 
+function parseAllowedOrigins(value: string): string[] {
+  return value
+    .split(",")
+    .map((origin) => stripQuotes(origin.trim()))
+    .filter(Boolean);
+}
+
 export const env = {
   port: Number(process.env.PORT) || 4000,
   nodeEnv: process.env.NODE_ENV ?? "development",
+  isProduction: process.env.NODE_ENV === "production",
   frontendUrl: stripQuotes(process.env.FRONTEND_URL ?? "http://localhost:3000"),
+  frontendUrls: parseAllowedOrigins(
+    process.env.FRONTEND_URLS ??
+      process.env.FRONTEND_URL ??
+      "http://localhost:3000"
+  ),
   mongodbUri: stripQuotes(process.env.MONGODB_URI ?? ""),
   mongodbTlsAllowInvalid: process.env.MONGODB_TLS_ALLOW_INVALID === "true",
   jwtSecret:
@@ -99,4 +112,16 @@ export function getStorageMode(): "r2" | "local" {
 
 export function isEmailConfigured(): boolean {
   return Boolean(env.smtpHost && env.smtpUser && env.smtpPass && env.emailFrom);
+}
+
+export function getAllowedOrigins(): string[] {
+  return env.frontendUrls;
+}
+
+export function isOriginAllowed(origin: string | undefined): boolean {
+  if (!origin) {
+    return true;
+  }
+
+  return getAllowedOrigins().includes(origin);
 }

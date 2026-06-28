@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 
+import { env } from "../config/env";
 import {
   comparePassword,
   hashPassword,
@@ -22,8 +23,8 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
 
   res.cookie("rove_session", token, {
     httpOnly: true,
-    sameSite: "strict",
-    secure: process.env.NODE_ENV === "production",
+    sameSite: env.isProduction ? "none" : "lax",
+    secure: env.isProduction,
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 
@@ -42,7 +43,11 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const logout = asyncHandler(async (_req: Request, res: Response) => {
-  res.clearCookie("rove_session");
+  res.clearCookie("rove_session", {
+    httpOnly: true,
+    sameSite: env.isProduction ? "none" : "lax",
+    secure: env.isProduction,
+  });
   res.json({ success: true, data: { message: "Logged out successfully" } });
 });
 
