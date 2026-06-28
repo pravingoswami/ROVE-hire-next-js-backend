@@ -1,19 +1,32 @@
-import cors from "cors";
-import dotenv from "dotenv";
-import express from "express";
+import app from "./app";
+import { connectDatabase, disconnectDatabase } from "./config/database";
+import { env, validateEnv } from "./config/env";
+import { ensureDefaultHrUser } from "./controllers/auth.controller";
 
-dotenv.config();
+async function bootstrap(): Promise<void> {
+  try {
+    validateEnv();
+    await connectDatabase();
+    await ensureDefaultHrUser();
 
-const app = express();
-const port = Number(process.env.PORT) || 4000;
+    const server = app.listen(env.port, () => {
+      console.log(`ROVE Hire API running on http://localhost:${env.port}`);
+    });
 
-app.use(cors({ origin: process.env.FRONTEND_URL ?? "http://localhost:3000" }));
-app.use(express.json());
+    const shutdown = async (signal: string) => {
+      console.log(`\nReceived ${signal}. Shutting down gracefully...`);
+      server.close(async () => {
+        await disconnectDatabase();
+        process.exit(0);
+      });
+    };
 
-app.get("/health", (_req, res) => {
-  res.json({ success: true, data: { status: "ok", service: "rove-hire-api" } });
-});
+    process.on("SIGINT", () => void shutdown("SIGINT"));
+    process.on("SIGTERM", () => void shutdown("SIGTERM"));
+  } catch (error) {
+    console.error("Failed to start server:", error);
+    process.exit(1);
+  }
+}
 
-app.listen(port, () => {
-  console.log(`ROVE Hire API running on http://localhost:${port}`);
-});
+void bootstrap();

@@ -1,0 +1,102 @@
+import dotenv from "dotenv";
+
+dotenv.config();
+
+function stripQuotes(value: string): string {
+  return value.replace(/^['"]|['"]$/g, "");
+}
+
+function normalizePrefix(value: string): string {
+  return value.replace(/^\/+|\/+$/g, "");
+}
+
+export const env = {
+  port: Number(process.env.PORT) || 4000,
+  nodeEnv: process.env.NODE_ENV ?? "development",
+  frontendUrl: stripQuotes(process.env.FRONTEND_URL ?? "http://localhost:3000"),
+  mongodbUri: stripQuotes(process.env.MONGODB_URI ?? ""),
+  mongodbTlsAllowInvalid: process.env.MONGODB_TLS_ALLOW_INVALID === "true",
+  jwtSecret:
+    stripQuotes(process.env.JWT_SECRET ?? "") || "rove-hire-dev-secret",
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? "7d",
+  r2AccountId: stripQuotes(process.env.R2_ACCOUNT_ID ?? ""),
+  r2Endpoint: stripQuotes(process.env.R2_ENDPOINT ?? ""),
+  r2AccessKeyId: stripQuotes(process.env.R2_ACCESS_KEY_ID ?? ""),
+  r2SecretAccessKey: stripQuotes(process.env.R2_SECRET_ACCESS_KEY ?? ""),
+  r2BucketName: stripQuotes(process.env.R2_BUCKET_NAME ?? ""),
+  r2KeyPrefix: normalizePrefix(
+    stripQuotes(process.env.R2_KEY_PREFIX ?? "documents")
+  ),
+  uploadsDir: stripQuotes(process.env.UPLOADS_DIR ?? "uploads"),
+  smtpHost: stripQuotes(process.env.SMTP_HOST ?? ""),
+  smtpPort: Number(process.env.SMTP_PORT) || 587,
+  smtpSecure: process.env.SMTP_SECURE === "true",
+  smtpUser: stripQuotes(process.env.SMTP_USER ?? ""),
+  smtpPass: stripQuotes(process.env.SMTP_PASS ?? ""),
+  emailFrom: stripQuotes(process.env.EMAIL_FROM ?? "noreply@rovehire.demo"),
+  hrNotificationEmail: stripQuotes(process.env.HR_NOTIFICATION_EMAIL ?? ""),
+  googleClientEmail: stripQuotes(process.env.GOOGLE_CLIENT_EMAIL ?? ""),
+  googlePrivateKey: stripQuotes(process.env.GOOGLE_PRIVATE_KEY ?? "").replace(
+    /\\n/g,
+    "\n"
+  ),
+  googleCalendarId: stripQuotes(process.env.GOOGLE_CALENDAR_ID ?? "primary"),
+  googleCalendarTimezone: stripQuotes(
+    process.env.GOOGLE_CALENDAR_TIMEZONE ?? "UTC"
+  ),
+  googleCalendarImpersonateEmail: stripQuotes(
+    process.env.GOOGLE_CALENDAR_IMPERSONATE_EMAIL ?? ""
+  ),
+  googleCalendarDefaultDurationMinutes:
+    Number(process.env.GOOGLE_CALENDAR_DEFAULT_DURATION_MINUTES) || 60,
+  googleTlsAllowInvalid: process.env.GOOGLE_TLS_ALLOW_INVALID === "true",
+  googleOauthClientId: stripQuotes(process.env.GOOGLE_OAUTH_CLIENT_ID ?? ""),
+  googleOauthClientSecret: stripQuotes(process.env.GOOGLE_OAUTH_CLIENT_SECRET ?? ""),
+  googleOauthRefreshToken: stripQuotes(process.env.GOOGLE_OAUTH_REFRESH_TOKEN ?? ""),
+  googleOauthRedirectUri: stripQuotes(
+    process.env.GOOGLE_OAUTH_REDIRECT_URI ?? "http://localhost:3333/oauth2callback"
+  ),
+};
+
+export function validateEnv(): void {
+  const missing: string[] = [];
+
+  if (!env.mongodbUri) {
+    missing.push("MONGODB_URI");
+  }
+
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing required environment variable(s): ${missing.join(", ")}`
+    );
+  }
+}
+
+export function getR2Endpoint(): string {
+  if (env.r2Endpoint) {
+    return env.r2Endpoint;
+  }
+
+  if (env.r2AccountId) {
+    return `https://${env.r2AccountId}.r2.cloudflarestorage.com`;
+  }
+
+  return "";
+}
+
+export function isR2Configured(): boolean {
+  return Boolean(
+    getR2Endpoint() &&
+      env.r2AccessKeyId &&
+      env.r2SecretAccessKey &&
+      env.r2BucketName
+  );
+}
+
+export function getStorageMode(): "r2" | "local" {
+  return isR2Configured() ? "r2" : "local";
+}
+
+export function isEmailConfigured(): boolean {
+  return Boolean(env.smtpHost && env.smtpUser && env.smtpPass && env.emailFrom);
+}
