@@ -1,6 +1,6 @@
 import app from "./app";
 import { connectDatabase, disconnectDatabase } from "./config/database";
-import { env, validateEnv } from "./config/env";
+import { env, getAllowedOrigins, validateEnv } from "./config/env";
 import { ensureDefaultHrUser } from "./controllers/auth.controller";
 
 async function bootstrap(): Promise<void> {
@@ -8,6 +8,8 @@ async function bootstrap(): Promise<void> {
     validateEnv();
     await connectDatabase();
     await ensureDefaultHrUser();
+
+    console.log(`CORS allowed origins: ${getAllowedOrigins().join(", ")}`);
 
     const server = app.listen(env.port, () => {
       console.log(`ROVE Hire API running on http://localhost:${env.port}`);

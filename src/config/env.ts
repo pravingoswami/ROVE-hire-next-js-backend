@@ -10,22 +10,48 @@ function normalizePrefix(value: string): string {
   return value.replace(/^\/+|\/+$/g, "");
 }
 
-function parseAllowedOrigins(value: string): string[] {
-  return value
-    .split(",")
-    .map((origin) => stripQuotes(origin.trim()))
-    .filter(Boolean);
+function normalizeOrigin(value: string): string {
+  return stripQuotes(value.trim()).replace(/\/+$/g, "");
 }
+
+function parseAllowedOrigins(...values: Array<string | undefined>): string[] {
+  const origins = new Set<string>();
+
+  for (const value of values) {
+    if (!value) {
+      continue;
+    }
+
+    for (const part of value.split(",")) {
+      const origin = normalizeOrigin(part);
+      if (origin) {
+        origins.add(origin);
+      }
+    }
+  }
+
+  return [...origins];
+}
+
+const defaultDevOrigins = [
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+];
+
+const defaultProductionOrigins = [
+  "https://glittering-tartufo-9783cb.netlify.app",
+];
 
 export const env = {
   port: Number(process.env.PORT) || 4000,
   nodeEnv: process.env.NODE_ENV ?? "development",
   isProduction: process.env.NODE_ENV === "production",
-  frontendUrl: stripQuotes(process.env.FRONTEND_URL ?? "http://localhost:3000"),
+  frontendUrl: normalizeOrigin(process.env.FRONTEND_URL ?? "http://localhost:3000"),
   frontendUrls: parseAllowedOrigins(
-    process.env.FRONTEND_URLS ??
-      process.env.FRONTEND_URL ??
-      "http://localhost:3000"
+    process.env.FRONTEND_URLS,
+    process.env.FRONTEND_URL
   ),
   mongodbUri: stripQuotes(process.env.MONGODB_URI ?? ""),
   mongodbTlsAllowInvalid: process.env.MONGODB_TLS_ALLOW_INVALID === "true",
@@ -115,7 +141,12 @@ export function isEmailConfigured(): boolean {
 }
 
 export function getAllowedOrigins(): string[] {
-  return env.frontendUrls;
+  return parseAllowedOrigins(
+    env.frontendUrls.join(","),
+    env.frontendUrl,
+    ...defaultProductionOrigins,
+    ...defaultDevOrigins
+  );
 }
 
 export function isOriginAllowed(origin: string | undefined): boolean {
@@ -123,5 +154,6 @@ export function isOriginAllowed(origin: string | undefined): boolean {
     return true;
   }
 
-  return getAllowedOrigins().includes(origin);
+  const normalized = normalizeOrigin(origin);
+  return getAllowedOrigins().includes(normalized);
 }
